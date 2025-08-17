@@ -1,0 +1,135 @@
+<div class="accordion">
+    <!-- SECCIÓN 1: CONFIGURACIÓN -->
+    <div class="accordion-item">
+        <button class="accordion-header">Configuración de la Aplicación</button>
+        <div class="accordion-panel">
+            <form id="config-form" onsubmit="saveConfig(event)">
+                <div class="form-group">
+                    <label for="admin_password">Contraseña de Administrador</label>
+                    <input type="password" id="admin_password" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label for="model_name">Nombre Modelo Personalizado</label>
+                    <input type="text" id="model_name" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label for="base_model">Modelo Base de Ollama</label>
+                    <input type="text" id="base_model" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label for="pdf_dir">Ruta Carpeta de PDFs</label>
+                    <input type="text" id="pdf_dir" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label for="corrections_dir">Ruta Carpeta de Correcciones</label>
+                    <input type="text" id="corrections_dir" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label for="persist_dir">Ruta Carpeta de Índices</label>
+                    <input type="text" id="persist_dir" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label for="modelfile_content">Contenido del Modelfile</label>
+                    <textarea id="modelfile_content" rows="6" class="form-control"></textarea>
+                </div>
+                <div class="button-container">
+                    <button type="submit">Guardar Configuración</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- SECCIÓN 2: ACCIONES -->
+    <div class="accordion-item">
+        <button class="accordion-header">Acciones</button>
+        <div class="accordion-panel">
+            <div class="form-group">
+                <label>Regenerar Base de Conocimiento</label>
+                <p>Fuerza una re-indexación completa de todos los documentos y correcciones.</p>
+                <div class="button-container">
+                    <button type="button" onclick="regenerateIndex()" id="btn-regenerate" class="secondary">Regenerar Ahora</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SECCIÓN 3: IMPORTAR DESDE BASE DE DATOS -->
+    <div class="accordion-item">
+        <button class="accordion-header">Importar desde Base de Datos</button>
+        <div class="accordion-panel">
+            <form id="db-import-form" onsubmit="importFromDb(event)">
+                <p style="font-size: 0.9em; color: #666;">Extrae conocimiento de una BD. Cada fila se guardará como un .txt en la carpeta de PDFs.</p>
+                <div class="form-group">
+                    <label for="db_type">Motor de Base de Datos</label>
+                    <select id="db_type" class="form-control" onchange="handleDbTypeChange()">
+                        <option value="mysql">MySQL</option>
+                        <option value="postgresql">PostgreSQL</option>
+                        <option value="sqlserver">SQL Server</option>
+                        <option value="oracle">Oracle</option>
+                        <option value="sqlite">SQLite</option>
+                    </select>
+                </div>
+                <div id="db-fields-standard">
+                    <div class="form-group">
+                        <label for="db_host">Servidor / Host</label>
+                        <input type="text" id="db_host" class="form-control" value="localhost">
+                    </div>
+                    <div class="form-group">
+                        <label for="db_port">Puerto</label>
+                        <input type="text" id="db_port" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="db_user">Usuario</label>
+                        <input type="text" id="db_user" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="db_password">Contraseña</label>
+                        <input type="password" id="db_password" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="db_name">Base de Datos / SID</label>
+                        <input type="text" id="db_name" class="form-control">
+                    </div>
+                </div>
+                <div id="db-fields-sqlite" style="display:none;">
+                    <div class="form-group">
+                        <label for="db_path">Ruta al Fichero de Base de Datos (.db)</label>
+                        <input type="text" id="db_path" class="form-control">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="sql_query">Consulta SQL</label>
+                    <textarea id="sql_query" rows="5" class="form-control" placeholder="SELECT id, contenido FROM documentos"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="field_name_extract">Nombre de la Columna a Extraer</label>
+                    <input type="text" id="field_name_extract" class="form-control" placeholder="contenido">
+                </div>
+                <div class="button-container">
+                    <button type="submit" id="btn-import-db">Importar Datos</button>
+                </div>
+            </form>
+            <div id="db-import-progress-container" class="progress-container" style="display: none; margin-top: 20px;">
+                <div id="db-import-progress-bar" class="progress-bar"><div id="db-import-progress" class="progress"></div></div>
+                <div id="db-import-progress-text" class="progress-text">0%</div>
+                <div id="db-import-progress-details" class="progress-details"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SECCIÓN 4: GUÍA -->
+    <div class="accordion-item">
+        <button class="accordion-header">Guía para un Entrenamiento Eficaz</button>
+        <div class="accordion-panel">
+            <p>Para obtener los mejores resultados, estructura tus documentos de forma clara y concisa.</p>
+            <h4>Formatos Admitidos</h4>
+            <p><code>.pdf</code>, <code>.txt</code></p>
+            <h4>Estructura Ideal</h4>
+            <ul>
+                <li><strong>Pregunta y Respuesta (El Mejor):</strong> Crea ficheros <code>.txt</code> con un formato claro de pregunta y respuesta.</li>
+                <li><strong>Bloques Temáticos (Muy Bueno):</strong> Usa títulos y subtítulos claros en documentos largos.</li>
+            </ul>
+        </div>
+    </div>
+</div>
+<div id="config-feedback" style="margin-top: 15px; font-weight: bold;"></div>

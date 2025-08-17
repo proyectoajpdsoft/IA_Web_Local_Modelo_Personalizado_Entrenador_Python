@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asistente Inteligente Local</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/github-dark.min.css">
+    <!-- <<< NUEVO: CDN para la tabla interactiva >>> -->
+    <link href="https://cdn.jsdelivr.net/npm/simple-datatables@latest/dist/style.css" rel="stylesheet" type="text/css">
+    <style>
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.5); justify-content: center; align-items: center; }
+        .modal-content { background-color: #fefefe; padding: 20px; border: 1px solid #888; width: 90%; max-width: 400px; border-radius: 8px; }
+        .admin-controls { position: absolute; top: 10px; right: 20px; font-size: 0.9em; }
+        .admin-controls button { padding: 5px 10px; font-size: 0.9em; }
+        .form-control { width: 100%; padding: 8px; box-sizing: border-box; border-radius: 4px; border: 1px solid var(--color-gray); }
+        .inline-checkbox { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+        /* Estilos para la tabla de logs */
+        .dataTable-input { padding: 6px; border-radius: 4px; border: 1px solid var(--color-gray); }
+        .dataTable-selector { padding: 6px; border-radius: 4px; border: 1px solid var(--color-gray); }
+    </style>
+</head>
+<body>
+    <div class="admin-controls">
+        {% if session.is_admin %}
+            <span>Hola, Admin |</span> <a href="{{ url_for('logout') }}">Logout</a>
+        {% else %}
+            <button onclick="document.getElementById('loginModal').style.display='flex'" class="secondary">Login Admin</button>
+        {% endif %}
+    </div>
+
+    <h1>Asistente Inteligente Local</h1>
+    
+    <div id="toast-container"></div>
+    
+    <div class="app-container">
+        {% block content %}{% endblock %}
+    </div>
+
+    <!-- Modal de Login -->
+    <div id="loginModal" class="modal"><div class="modal-content"><h3>Login de Administrador</h3><form id="login-form" onsubmit="handleLogin(event)"><div class="form-group"><label for="password">Contraseña:</label><input type="password" id="password" required class="form-control"></div><div id="login-error" class="error-message" style="display:none; text-align:center;"></div><div class="button-container"><button type="button" onclick="document.getElementById('loginModal').style.display='none'" class="secondary">Cancelar</button><button type="submit">Entrar</button></div></form></div></div>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/highlight.min.js"></script>
+    <!-- <<< NUEVO: CDN para la tabla interactiva >>> -->
+    <script src="https://cdn.jsdelivr.net/npm/simple-datatables@latest" type="text/javascript"></script>
+    <script>
+        let modeloActivo = null;
+        let esperandoRespuesta = false;
+        let preguntaCache = "";
+        let logDataTable = null;
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container'); const toast = document.createElement('div');
+            toast.className = `toast ${type}`; toast.textContent = message;
+            const closeButton = document.createElement('button'); closeButton.textContent = '×'; closeButton.className = 'toast-close';
+            closeButton.onclick = () => container.removeChild(toast); toast.appendChild(closeButton); container.appendChild(toast);
+            setTimeout(() => { if(toast.parentElement) container.removeChild(toast); }, 8000);
+        }
+
+        function toggleMenu() { document.getElementById('main-nav').classList.toggle('show'); }
+        function mostrarTab(tabId) {
+            document.querySelectorAll('.tab-content, .nav-button').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabId)?.classList.add('active');
+            document.querySelector(`.nav-button[onclick="mostrarTab('${tabId}')"]`)?.classList.add('active');
+            document.getElementById('main-nav').classList.remove('show');
+            if (tabId === 'entrenador-tab') { loadUnansweredQuestions(); }
+            if (tabId === 'logs-tab' && !logDataTable) { loadLogs(); } // Cargar logs solo la primera vez que se abre la pestaña
+        }
+        function seleccionarModelo(elemento) {
+            const nombreModelo = elemento.dataset.modeloNombre; if (!nombreModelo) return;
+            fetch('/seleccionar_modelo', { method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: `modelo=${encodeURIComponent(nombreModelo)}`})
+            .then(res => res.json()).then(data => { if (data.status === "success") { modeloActivo = data.modelo; document.getElementById('modelo-activo-nombre').textContent = modeloActivo; document.getElementById('modelo-activo-info').style.display = 'block'; const msgInput = document.getElementById('mensaje'); msgInput.disabled = false; msgInput.placeholder = 'Escribe tu mensaje...'; document.getElementById('btn-enviar').disabled = false; document.querySelectorAll('.modelo-item').forEach(item => item.classList.remove('modelo-seleccionado')); elemento.classList.add('modelo-seleccionado'); agregarMensajeAlChat("Sistema", `Modelo cambiado a: <strong>${modeloActivo}</strong>`); mostrarTab('chat-tab'); }});
+        }
+        
+        function enviarMensaje() {
+            const msgInput = document.getElementById('mensaje'); const msg = msgInput.value.trim(); if (!msg || esperandoRespuesta || !modeloActivo) return; agregarMensajeAlChat("Tú", msg); msgInput.value = ""; const chatBox = document.getElementById('chat-box'); chatBox.innerHTML += '<div id="cargando" class="cargando">La IA está escribiendo...</div>'; chatBox.scrollTop = chatBox.scrollHeight; esperandoRespuesta = true; document.getElementById('btn-enviar').disabled = true;
+            fetch('/chat', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ mensaje: msg, modelo: modeloActivo })})
+            .then(res => res.json()).then(data => { document.getElementById('cargando')?.remove(); if (data.error) { agregarMensajeAlChat("Error", `<div class="error-message">${data.error}</div>`); } else { agregarMensajeIA(data.respuesta, data.respuesta_raw); if (data.respuesta_raw.includes("No tengo esa información en mis documentos") && document.getElementById('entrenador-tab')) { loadUnansweredQuestions(); } }})
+            .catch(() => { document.getElementById('cargando')?.remove(); agregarMensajeAlChat("Error", `<div class="error-message">Error de conexión.</div>`); }).finally(() => { esperandoRespuesta = false; document.getElementById('btn-enviar').disabled = false; msgInput.focus(); });
+        }
+        function agregarMensajeAlChat(remitente, texto) { const chatBox = document.getElementById('chat-box'); const div = document.createElement('div'); div.className = remitente === "Tú" ? 'mensaje-usuario' : 'mensaje-ia'; if (remitente === "Error") div.className = 'error-message'; div.innerHTML = `<strong>${remitente}:</strong> ${texto}`; chatBox.appendChild(div); chatBox.scrollTop = chatBox.scrollHeight; }
+        function agregarMensajeIA(html, rawText) { const chatBox = document.getElementById('chat-box'); const div = document.createElement('div'); div.className = "mensaje-ia"; div.innerHTML = `<strong>IA:</strong><button class="copy-btn" onclick="copiarTexto(this)">Copiar</button><div class="contenido-respuesta">${html}</div><textarea class="raw-text" style="display:none">${rawText}</textarea>`; chatBox.appendChild(div); chatBox.scrollTop = chatBox.scrollHeight; div.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el)); }
+        function limpiarChat() { if (confirm("¿Limpiar todo el historial del chat?")) { document.getElementById('chat-box').innerHTML = ''; }}
+        function copiarTexto(btn) { const text = btn.parentElement.querySelector('.raw-text').value; navigator.clipboard.writeText(text).then(() => { btn.textContent = '¡Copiado!'; setTimeout(() => { btn.textContent = 'Copiar'; }, 2000); });}
+        
+        function guardarCorreccion() {
+            const pregunta = document.getElementById('pregunta-entrenador').value.trim(); const respuesta = document.getElementById('respuesta-corregida').value.trim(); if (!pregunta || !respuesta) { alert("La pregunta y la respuesta no pueden estar vacías."); return; } const btn = document.getElementById('btn-guardar-correccion');
+            btn.disabled = true;
+            fetch('/guardar_correccion', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ pregunta: pregunta, respuesta_correcta: respuesta })})
+            .then(res => res.json()).then(data => { if (data.status === 'success') { showToast('¡Corrección guardada! Regenera el índice para aplicarla.', 'success'); document.getElementById('pregunta-entrenador').value = ''; document.getElementById('respuesta-corregida').value = ''; loadUnansweredQuestions(); } else { showToast(`Error: ${data.message}`, 'error'); }}).catch(() => showToast('Error de conexión.', 'error')).finally(() => { btn.disabled = false; });
+        }
+        function loadUnansweredQuestions() {
+            try {
+                const select = document.getElementById('unanswered-select'); const showAll = document.getElementById('show-all-unanswered').checked; if (!select) return;
+                fetch(`/unanswered_questions?show_all=${showAll}`).then(res => res.json()).then(questionsData => {
+                    const currentSelection = select.value; while (select.options.length > 1) { select.remove(1); }
+                    for (const question in questionsData) { const status = questionsData[question]; const option = document.createElement('option'); option.value = question; let text = question; if (status === 'completed') { text += " (Corregida)"; } option.textContent = text; select.appendChild(option); }
+                    select.value = currentSelection;
+                }).catch(err => console.error("Error al refrescar preguntas:", err));
+            } catch (error) { console.error("Error crítico al cargar preguntas sin respuesta:", error); }
+        }
+        
+        function monitorearProceso(endpoint, btnId, successMessage) {
+            const btn = document.getElementById(btnId);
+            setTimeout(() => {
+                fetch(endpoint).then(res => res.json()).then(data => {
+                    if (data.en_progreso) { setTimeout(() => monitorearProceso(endpoint, btnId, successMessage), 2000); } 
+                    else { if (btn) btn.disabled = false; const finalMessage = data.mensaje || successMessage; const messageType = data.mensaje && data.mensaje.startsWith("Error:") ? 'error' : 'success'; showToast(finalMessage, messageType); }
+                }).catch(() => { if (btn) btn.disabled = false; showToast(`Error de conexión al monitorear ${endpoint}.`, 'error'); });
+            }, 500);
+        }
+        
+        function handleLogin(event) { /* ... (sin cambios) ... */ }
+        function loadConfigData() { /* ... (sin cambios) ... */ }
+        function saveConfig(event) { /* ... (sin cambios) ... */ }
+        function regenerateIndex() {
+            const btn = document.getElementById('btn-regenerate'); if (!confirm('¿Estás seguro?')) { return; } btn.disabled = true; showToast('Proceso de re-indexación iniciado...', 'info');
+            fetch('/regenerate_index', { method: 'POST' }).then(res => res.json()).then(data => { if (data.status === 'success') { monitorearProceso('/progreso', 'btn-regenerate', '¡Base de conocimiento actualizada!'); } else { showToast(`Error: ${data.message}`, 'error'); btn.disabled = false; }}).catch(() => { showToast('Error de conexión.', 'error'); btn.disabled = false; });
+        }
+        function handleDbTypeChange() { /* ... (sin cambios) ... */ }
+        function importFromDb(event) { /* ... (sin cambios) ... */ }
+        
+        // --- Lógica de Logs ---
+        function initLogDataTable(data) {
+            if (logDataTable) { logDataTable.destroy(); }
+            const logTable = document.getElementById('log-table');
+            logDataTable = new simpleDatatables.DataTable(logTable, {
+                data: {
+                    headings: ["Fecha y Hora", "Nivel", "Mensaje"],
+                    data: data.map(log => [new Date(log.timestamp).toLocaleString(), log.level, log.message])
+                },
+                perPage: 10, perPageSelect: [10, 25, 50, 100], sortable: true, searchabl: true,
+                labels: { placeholder: "Buscar en logs...", perPage: "{select} entradas por página", noRows: "No se encontraron logs", info: "Mostrando {start} a {end} de {rows} entradas" }
+            });
+        }
+        function loadLogs() {
+            const btn = document.getElementById('btn-reload-logs'); if (btn) btn.disabled = true;
+            fetch("{{ url_for('logs_route') }}").then(res => res.json()).then(data => {
+                initLogDataTable(data.data);
+            }).catch(err => showToast(`Error al cargar logs: ${err}`, 'error'))
+            .finally(() => { if (btn) btn.disabled = false; });
+        }
+        function applyLogFilters() {
+             // La búsqueda ahora es manejada por la biblioteca, filtramos por nivel
+            const level = document.getElementById('log-level-filter').value.toUpperCase();
+            if (logDataTable) {
+                logDataTable.search(level); // Esto es una aproximación, DataTables busca en todas las columnas
+            }
+        }
+        function clearLogFilters(){
+            document.getElementById('log-level-filter').value = '';
+            if (logDataTable) { logDataTable.search(''); }
+        }
+        function purgeLogs(isDaysBased) {
+            const days = isDaysBased ? document.getElementById('purge-days').value : null;
+            const msg = isDaysBased ? `¿Eliminar logs de más de ${days} días?` : "¿Eliminar TODOS los logs?";
+            if (!confirm(msg)) return;
+            fetch("{{ url_for('purge_logs_route') }}", { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ days: days })})
+            .then(res => res.json()).then(data => { showToast(data.message, data.status === 'success' ? 'success' : 'error'); if (data.status === 'success') { loadLogs(); }});
+        }
+        
+        function setupAccordion() { document.querySelectorAll(".accordion-header").forEach(header => { header.addEventListener("click", function() { this.classList.toggle("active"); const panel = this.nextElementSibling; panel.style.maxHeight = panel.style.maxHeight ? null : panel.scrollHeight + "px"; }); }); }
+        function addEnterKeyListener(textareaId, callback) {
+            const textarea = document.getElementById(textareaId); if (textarea) { textarea.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); callback(); }}); }
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            const modeloEmpresaEl = document.querySelector(".modelo-item.modelo-personalizado"); if (modeloEmpresaEl) { seleccionarModelo(modeloEmpresaEl); }
+            if (document.getElementById('config-tab')) { loadConfigData(); setupAccordion(); handleDbTypeChange(); }
+            if (document.getElementById('entrenador-tab')) {
+                loadUnansweredQuestions();
+                document.getElementById('unanswered-select').addEventListener('change', function() { if (this.value) { document.getElementById('pregunta-entrenador').value = this.value; }});
+                document.getElementById('show-all-unanswered').addEventListener('change', loadUnansweredQuestions);
+            }
+            addEnterKeyListener('mensaje', enviarMensaje);
+            addEnterKeyListener('respuesta-corregida', guardarCorreccion);
+        });
+    </script>
+</body>
+</html>

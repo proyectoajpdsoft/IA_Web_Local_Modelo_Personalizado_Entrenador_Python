@@ -1,0 +1,22 @@
+# Core
+flask==3.0.2
+python-dotenv==1.0.0
+
+# Ollama & AI
+llama-index-core==0.10.22
+llama-index-llms-ollama==0.1.14
+llama-index-embeddings-huggingface==0.1.3
+sentence-transformers==2.7.0
+
+# Procesamiento
+pypdf==4.1.0
+numpy==1.23.5
+
+# Interfaz y utilidades
+markdown==3.6
+pygments==2.18.0
+tqdm==4.66.0
+watchdog==3.0.0
+
+# Otros
+requests==2.31.0

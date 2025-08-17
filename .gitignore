@@ -1,0 +1,8 @@
+/__pycache__/
+/pdfs/
+/correcciones/
+/indices/
+app.log
+config.json
+correcciones.jsonl
+app.bd

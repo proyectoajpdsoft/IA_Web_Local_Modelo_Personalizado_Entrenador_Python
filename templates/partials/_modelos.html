@@ -1,0 +1,27 @@
+<h3>Modelos de la Empresa</h3>
+<div id="lista-modelos-empresa">
+    <div class="modelo-item modelo-personalizado" data-modelo-nombre="{{ empresa_model.nombre }}" onclick="seleccionarModelo(this)">
+        <strong>{{ empresa_model.nombre }} (RAG)</strong>
+        <div class="modelo-info">
+            Este modelo responde usando la base de conocimiento de los PDFs y las correcciones del entrenador.
+        </div>
+    </div>
+</div>
+
+<hr style="margin: 30px 0; border: none; border-top: 1px solid var(--color-gray);">
+
+<h3>Modelos Estándar de Ollama</h3>
+<div id="lista-modelos-ollama">
+    {% if ollama_models %}
+        {% for modelo in ollama_models %}
+            <div class="modelo-item" data-modelo-nombre="{{ modelo.nombre }}" onclick="seleccionarModelo(this)">
+                <strong>{{ modelo.nombre }}</strong>
+                <div class="modelo-info">
+                    Tamaño: {{ modelo.tamano_gb }} GB | Parámetros: {{ modelo.parametros }} | Familia: {{ modelo.familia }}
+                </div>
+            </div>
+        {% endfor %}
+    {% else %}
+        <p>No se encontraron otros modelos estándar en Ollama.</p>
+    {% endif %}
+</div>

@@ -1,0 +1,32 @@
+<h3>Entrenador del Modelo Personalizado</h3>
+<p>
+    Añade conocimiento nuevo o corrige las lagunas del modelo. Las correcciones se guardan al instante, pero debes <strong>regenerar el índice</strong> en la pestaña de Configuración para que el modelo las aprenda.
+</p>
+
+<div class="form-group">
+    <label for="unanswered-select">Preguntas que el modelo no supo responder</label>
+    <select id="unanswered-select" class="form-control">
+        <option value="">-- Selecciona una pregunta pendiente para responderla --</option>
+    </select>
+    <div class="inline-checkbox">
+        <input type="checkbox" id="show-all-unanswered">
+        <label for="show-all-unanswered" style="font-weight: normal; margin-bottom: 0;">Mostrar todas (incluidas las ya corregidas)</label>
+    </div>
+</div>
+
+<div class="form-group">
+    <label for="pregunta-entrenador">Pregunta</label>
+    <textarea id="pregunta-entrenador" placeholder="Escribe aquí una nueva pregunta o selecciona una de la lista..."></textarea>
+</div>
+
+<div class="form-group">
+    <label for="respuesta-corregida">Respuesta Correcta</label>
+    <textarea id="respuesta-corregida" placeholder="Escribe aquí la respuesta que el modelo debe dar..."></textarea>
+    <div class="hint">Presiona Enter para guardar, Ctrl+Enter para nueva línea</div>
+</div>
+            
+<div class="button-container">
+    <button onclick="guardarCorreccion()" id="btn-guardar-correccion">Guardar Corrección</button>
+</div>
+
+<div id="feedback-entrenador" style="margin-top: 15px; font-weight: bold;"></div>

@@ -1,0 +1,30 @@
+{% extends "layout.html" %}
+{% block content %}
+<nav class="main-nav" id="main-nav">
+    <button class="hamburger-menu" onclick="toggleMenu()">☰ Menú</button>
+    <button class="nav-button active" onclick="mostrarTab('chat-tab')">Chat</button>
+    <button class="nav-button" onclick="mostrarTab('modelos-tab')">Modelos</button>
+    {% if session.is_admin %}
+        <button class="nav-button" onclick="mostrarTab('entrenador-tab')">Entrenador</button>
+        <button class="nav-button" onclick="mostrarTab('config-tab')">Configuración</button>
+        <button class="nav-button" onclick="mostrarTab('logs-tab')">Visor de Logs</button>
+    {% endif %}
+</nav>
+<div id="chat-tab" class="tab-content active">
+    {% include 'partials/_chat.html' %}
+</div>
+<div id="modelos-tab" class="tab-content">
+    {% include 'partials/_modelos.html' %}
+</div>
+{% if session.is_admin %}
+<div id="entrenador-tab" class="tab-content">
+    {% include 'partials/_entrenador.html' %}
+</div>
+<div id="config-tab" class="tab-content">
+    {% include 'partials/_configuracion.html' %}
+</div>
+<div id="logs-tab" class="tab-content">
+    {% include 'partials/_logs.html' %}
+</div>
+{% endif %}
+{% endblock %}
